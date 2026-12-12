@@ -29,7 +29,11 @@ import {
   updateConversationTitle,
 } from "../redux/conversationSlice";
 
-import { setMessages } from "../redux/messageSlice";
+import {
+  setMessages,
+  setArtifacts,       
+  openArtifactPanel,    
+} from "../redux/messageSlice";
 
 import { createConversation } from "../features/createConversation";
 import getMessages from "../features/getMessages";
@@ -244,8 +248,11 @@ function ChatArea() {
   const dispatch = useDispatch();
 
   const { selectedConversation } = useSelector((state) => state.conversation);
-  const { messages } = useSelector((state) => state.message);
+  // const { messages } = useSelector((state) => state.message);
 
+  const { messages, artifacts, artifactPanelOpen } = useSelector(
+  (state) => state.message
+);
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
 
@@ -273,26 +280,30 @@ function ChatArea() {
         return;
       }
 
-      try {
-        const data = await getMessages(selectedConversation._id);
+    try {
+      const data = await getMessages(selectedConversation._id);
+      const messageList = Array.isArray(data) ? data : data?.messages || data?.data || [];
+      const sortedMessages = [...messageList].sort(
+        (a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0)
+      );
 
-        console.log("Messages API response:", data);
+      dispatch(setMessages(sortedMessages));
 
-        const messageList = Array.isArray(data)
-          ? data
-          : data?.messages || data?.data || [];
+      // ✅ Extract artifacts from historical messages in DB
+      let loadedArtifacts = [];
+      sortedMessages.forEach((msg) => {
+        if (msg.artifacts && Array.isArray(msg.artifacts)) {
+          loadedArtifacts.push(...msg.artifacts);
+        }
+      });
 
-        const sortedMessages = [...messageList].sort(
-          (a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0)
-        );
+      dispatch(setArtifacts({ artifacts: loadedArtifacts, autoOpen: false }));
 
-        console.log("Messages for UI:", sortedMessages);
-
-        dispatch(setMessages(sortedMessages));
-      } catch (error) {
-        console.error("Failed to load messages:", error);
-        dispatch(setMessages([]));
-      }
+    } catch (error) {
+      console.error("Failed to load messages:", error);
+      dispatch(setMessages([]));
+      dispatch(setArtifacts({ artifacts: [], autoOpen: false }));
+    }
     };
 
     loadMessages();
@@ -412,6 +423,8 @@ const handleSendMessage = async () => {
       setMessages([...messages, temporaryUserMessage])
     );
 
+    dispatch(setArtifacts([])); // Clear artifacts for new message
+
     // Clear composer
     setMessage("");
     setFiles([]);
@@ -457,6 +470,12 @@ const handleSendMessage = async () => {
 
     console.log("AI answer:", aiContent);
     console.log("AI images:", images);
+
+
+
+    const backendArtifacts = Array.isArray(response?.artifacts) ? response.artifacts : [];
+    dispatch(setArtifacts({ artifacts: backendArtifacts, autoOpen: true }));
+
 
     /* -----------------------------------------
        Add assistant message
@@ -521,6 +540,7 @@ const handleSendMessage = async () => {
   const canSend = (message.trim().length > 0 || files.length > 0) && !sending;
 
   return (
+    // <main className="flex min-w-0 flex-1 flex-col bg-[#0d0f14]">
     <main className="flex min-w-0 flex-1 flex-col bg-[#0d0f14]">
       {/* ---------------------------- Header ---------------------------- */}
       <header className="flex h-[68px] shrink-0 items-center justify-between border-b border-white/[0.06] px-7">
@@ -548,6 +568,28 @@ const handleSendMessage = async () => {
             {sending ? "Processing..." : "System ready"}
           </span>
         </div>
+
+          <div className="flex items-center gap-2">
+  {artifacts.length > 0 && !artifactPanelOpen && (
+    <button
+      type="button"
+      onClick={() => dispatch(openArtifactPanel())}
+      className="flex items-center gap-1.5 rounded-full border border-white/[0.06] px-3 py-1.5 text-[11px] text-slate-400 transition hover:bg-white/[0.04] hover:text-white"
+    >
+      <FiLayers size={12} className="text-indigo-300" />
+      Artifacts ({artifacts.length})
+    </button>
+  )}
+
+  <div className="flex items-center gap-2 rounded-full border border-white/[0.06] px-3 py-1.5">
+    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+    <span className="text-[11px] text-slate-500">
+      {sending ? "Processing..." : "System ready"}
+    </span>
+  </div>
+</div>
+
+
       </header>
 
       {/* ---------------------------- Content --------------------------- */}

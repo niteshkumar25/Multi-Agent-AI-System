@@ -141,7 +141,8 @@ function Home() {
   }
 
   return (
-    <div className="relative flex h-screen w-full overflow-hidden bg-[#0d0f14] text-white">
+    // <div className="relative flex h-screen w-full overflow-hidden bg-[#0d0f14] text-white">
+     <div className="flex h-screen w-full overflow-hidden bg-[#0d0f14]">
 
       {/* Sidebar */}
       <SlideBar />
@@ -150,7 +151,7 @@ function Home() {
       <ChatArea />
 
       {/* Artifact */}
-      {/* <Artifact /> */}
+      <Artifact />
 
       {/* Login Overlay */}
       {!userData && (
