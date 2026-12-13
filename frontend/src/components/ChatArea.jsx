@@ -47,7 +47,7 @@ const AGENTS = [
   { name: "Coding", icon: FiCode },
   { name: "PDF", icon: FiFileText },
   { name: "PPT", icon: FiMonitor },
-  { name: "Image", icon: FiImage },
+  { name: "Vision", icon: FiImage },
   { name: "Search", icon: FiGlobe },
 ];
 
@@ -57,7 +57,7 @@ const WELCOME_AGENTS = [
   { name: "Coding", description: "Write & debug", icon: FiCode },
   { name: "PDF", description: "Read documents", icon: FiFileText },
   { name: "PPT", description: "Create slides", icon: FiLayers },
-  { name: "Image", description: "Analyze images", icon: FiPaperclip },
+  { name: "Vision", description: "Analyze images", icon: FiPaperclip },
 ];
 
 /* ------------------------------------------------------------------ */
