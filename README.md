@@ -166,7 +166,6 @@ Features:
 
 ## Future Improvements
 
-- Complete Image / Vision Agent integration.
 - Implement streaming AI responses.
 - Improve agent routing and structured output validation.
 - Expand document-based RAG capabilities.
