@@ -1,9 +1,13 @@
+import { checkAgentLimit } from "../config/agentLimit.js";
 import { getModel } from "../config/llmModels.js";
 
 export const codingAgent = async (state) => {
-  const intentLLM = getModel("intent"); // default grok
-  const codeGenLLM = getModel("coding");
-  const intentPrompt = `You are a intent classifier that can understand user intent and classify it into one of the following categories Give Only category as output and nothing else.: 
+  try {
+    await checkAgentLimit(state.userId, "coding");
+
+    const intentLLM = getModel("intent"); // default grok
+    const codeGenLLM = getModel("coding");
+    const intentPrompt = `You are a intent classifier that can understand user intent and classify it into one of the following categories Give Only category as output and nothing else.: 
     - Code Generation
     - Code Review
     - Code Debugging
@@ -19,14 +23,14 @@ export const codingAgent = async (state) => {
     
     
     `;
-  const intentResponse = await intentLLM.invoke(intentPrompt);
+    const intentResponse = await intentLLM.invoke(intentPrompt);
 
-  const intent = intentResponse.content;
+    const intent = intentResponse.content;
 
-  console.log("Intent:", intent);
+    console.log("Intent:", intent);
 
-  if (intent == "Code Generation") {
-    const codeGenPrompt = `
+    if (intent == "Code Generation") {
+      const codeGenPrompt = `
 You are an expert AI Coding Agent responsible for generating high-quality, production-ready code based on user requirements.
 
 Your role is to understand the user's request, plan the implementation, and generate clean, maintainable, and functional code.
@@ -148,28 +152,27 @@ User Request: ${state.prompt}
 
 `;
 
-    const codeGenResponse = await codeGenLLM.invoke(codeGenPrompt);
+      const codeGenResponse = await codeGenLLM.invoke(codeGenPrompt);
 
-    const data = JSON.parse(codeGenResponse.content);
+      const data = JSON.parse(codeGenResponse.content);
 
-    console.log("Code Generation Response:", data);
+      console.log("Code Generation Response:", data);
 
-    return {
-      ...state,
-      aiResponse: "Code generated successfully.",
-      artifacts: [
-        {
-          id: Date.now(),
-          type: "project",
-          files: data.files || [],
-          title: state.prompt,
-        },
-      ],
-    };
-  }
+      return {
+        ...state,
+        aiResponse: "Code generated successfully.",
+        artifacts: [
+          {
+            id: Date.now(),
+            type: "project",
+            files: data.files || [],
+            title: state.prompt,
+          },
+        ],
+      };
+    }
 
-
-  const res = await intentLLM.invoke(`
+    const res = await intentLLM.invoke(`
     The user request is: ${intent}
 
     Return Markdown only
@@ -194,14 +197,28 @@ User Request: ${state.prompt}
     
     `);
 
-
     const response = res.content;
 
-    return {    
-        ...state,
-        aiResponse: response,
-        artifacts: []
+    return {
+      ...state,
+      aiResponse: response,
+      artifacts: [],
     };
-
-
+  } catch (error) {
+    console.error("Error in codingAgent:", error);
+        if (error.status === 429) {
+      return {
+        ...state,
+        aiResponse:
+          error?.data?.message ||
+          "Rate limit exceeded. Please try again later.",
+      };
+    }
+    return {
+      ...state,
+      aiResponse:
+        "Failed to process the coding request. Please try again or provide a different request.",
+      artifacts: [],
+    };
+  }
 };

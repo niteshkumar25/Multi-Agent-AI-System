@@ -63,7 +63,7 @@ const WELCOME_AGENTS = [
 /* ------------------------------------------------------------------ */
 /*  File constraints                                                   */
 /* ------------------------------------------------------------------ */
-const MAX_FILES = 5;
+const MAX_FILES = 1;
 const MAX_FILE_SIZE_MB = 20;
 const MAX_FILE_SIZE = MAX_FILE_SIZE_MB * 1024 * 1024;
 
@@ -267,6 +267,8 @@ function ChatArea() {
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
 
+  const skipLoadForConversationRef = useRef(null);
+
   /* Scroll to bottom whenever messages change */
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -279,6 +281,11 @@ function ChatArea() {
         dispatch(setMessages([]));
         return;
       }
+
+        if (skipLoadForConversationRef.current === selectedConversation._id) {
+      skipLoadForConversationRef.current = null;   // one-shot
+      return;
+    }
 
     try {
       const data = await getMessages(selectedConversation._id);
@@ -321,6 +328,8 @@ function ChatArea() {
 
     if (!newConversation?._id) throw new Error("Created conversation has no ID");
 
+    skipLoadForConversationRef.current = newConversation._id;
+
     dispatch(addConversations(newConversation));
     dispatch(setSelectedConversations(newConversation));
 
@@ -339,32 +348,23 @@ function ChatArea() {
   };
 
   /* ✅ Handle file selection from the dialog */
-  const handleFileChange = (e) => {
-    const picked = Array.from(e.target.files || []);
-    if (!picked.length) return;
+/* ✅ Handle file selection from the dialog */
+const handleFileChange = (e) => {
+  const picked = e.target.files?.[0];   // only the first file
+  if (!picked) return;
 
-    setFileError("");
+  setFileError("");
 
-    const accepted = [];
-    const rejected = [];
-
-    for (const file of picked) {
-      if (files.length + accepted.length >= MAX_FILES) {
-        rejected.push(`${file.name} (max ${MAX_FILES} files)`);
-        continue;
-      }
-      if (file.size > MAX_FILE_SIZE) {
-        rejected.push(`${file.name} (over ${MAX_FILE_SIZE_MB} MB)`);
-        continue;
-      }
-      accepted.push(file);
-    }
-
-    if (accepted.length) setFiles((prev) => [...prev, ...accepted]);
-    if (rejected.length) setFileError(`Skipped: ${rejected.join(", ")}`);
-
+  if (picked.size > MAX_FILE_SIZE) {
+    setFileError(`Skipped: ${picked.name} (over ${MAX_FILE_SIZE_MB} MB)`);
     e.target.value = "";
-  };
+    return;
+  }
+
+  // Replace instead of append — there can only ever be one attachment
+  setFiles([picked]);
+  e.target.value = "";
+};
 
   /* ✅ Remove a file chip */
   const removeFile = (index) => {
@@ -380,6 +380,7 @@ const handleSendMessage = async () => {
 
   const agentForThisMessage = selectedAgent.toLowerCase();
   const filesForThisMessage = [...files];
+  const fileForThisMessage = filesForThisMessage[0] || null;   //
 
   try {
     setSending(true);
@@ -449,7 +450,7 @@ const handleSendMessage = async () => {
       conversationId,
       prompt,
       agent: agentPayload,
-      files: filesForThisMessage,
+      file: fileForThisMessage,
     });
 
     console.log("Chat API response:", response);
@@ -652,7 +653,6 @@ const handleSendMessage = async () => {
             <input
               ref={fileInputRef}
               type="file"
-              multiple
               hidden
               onChange={handleFileChange}
             />
@@ -717,7 +717,7 @@ function WelcomeScreen({ selectedAgent, onAgentSelect }) {
   return (
     <div className="mx-auto max-w-4xl px-8 py-12">
       <p className="text-xs uppercase tracking-[0.2em] text-slate-600">
-        AI Workspace
+        Multi-Agent AI System
       </p>
 
       <h1 className="mt-3 text-4xl font-semibold tracking-tight text-white">

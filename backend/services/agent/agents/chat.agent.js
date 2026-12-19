@@ -6,18 +6,25 @@ import {
 import { getModel } from "../config/llmModels.js";
 import { getMemory } from "../config/memory.js";
 
-export const chatAgent = async (state) => {
-  const llm = getModel("chat");
-  const history = await getMemory(state.conversationId);
+import { checkAgentLimit } from "../config/agentLimit.js";
 
-  const searchContext = state.searchResults ? `Web Search Result:
+export const chatAgent = async (state) => {
+  try {
+    await checkAgentLimit(state.userId, "chat");
+
+    const llm = getModel("chat");
+    const history = await getMemory(state.conversationId);
+
+    const searchContext = state.searchResults
+      ? `Web Search Result:
    
   ${JSON.stringify(state.searchResults)}
 
   Answer the user using only the above search results.
-  `:"";
+  `
+      : "";
 
-  const systemPrompt = `
+    const systemPrompt = `
 # ROLE
 You are Multi AI Agent — an intelligent, multi-agent AI assistant.
 
@@ -53,22 +60,38 @@ if searchContext exists:
 - If unsure, say so and offer the closest thing you can do.
 `.trim();
 
-  const messages = [new SystemMessage(systemPrompt)];
+    const messages = [new SystemMessage(systemPrompt)];
 
-  history.forEach((msg) => {
-    if (msg.role === "user") {
-      messages.push(new HumanMessage(msg.content));
-    } else {
-      messages.push(new AIMessage(msg.content));
+    history.forEach((msg) => {
+      if (msg.role === "user") {
+        messages.push(new HumanMessage(msg.content));
+      } else {
+        messages.push(new AIMessage(msg.content));
+      }
+    });
+
+    messages.push(new HumanMessage(state.prompt));
+
+    const response = await llm.invoke(messages);
+
+    return {
+      ...state,
+      aiResponse: await response.content,
+    };
+  } catch (error) {
+    console.error("Error in chatAgent:", error);
+        if (error.status === 429) {
+      return {
+        ...state,
+        aiResponse:
+          error?.data?.message ||
+          "Rate limit exceeded. Please try again later.",
+      };
     }
-  });
-
-  messages.push(new HumanMessage(state.prompt));
-
-  const response = await llm.invoke(messages);
-
-  return {
-    ...state,
-    aiResponse: await response.content,
-  };
+    return {
+      ...state,
+      aiResponse:
+        "Failed to process the chat. Please try again or provide a different prompt.",
+    };
+  }
 };

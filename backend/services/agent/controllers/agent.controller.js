@@ -1,9 +1,15 @@
 import axios from "axios"
 import { graph } from "../graph/graph.js"
 import { addMessage } from "../config/memory.js"
-export const agent = async (req,res)=>{
+export const agent = async (req,res,next)=>{
     try {
         const {prompt, conversationId,agent} = req.body
+
+        console.log("file", req?.file)
+        // console.log("request", req)
+
+
+        const file = req.file
 
         console.log("agent", agent)
 
@@ -15,7 +21,7 @@ export const agent = async (req,res)=>{
         })        
 
         const result = await graph.invoke({
-            prompt,conversationId,agent
+            prompt,conversationId,agent,file
 
         })
 
@@ -42,8 +48,7 @@ export const agent = async (req,res)=>{
         })
 
     } catch (error) {
-        console.log(error);
-        
-        return res.status(500).json({message:"internal error"})
+        console.log("Error in agent controller:", error);
+        next(error)
     }
 }

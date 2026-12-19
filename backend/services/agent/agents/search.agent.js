@@ -1,27 +1,33 @@
-import { searchTool } from "../config/tavily.js"
+import { checkAgentLimit } from "../config/agentLimit.js";
+import { searchTool } from "../config/tavily.js";
 
-export const searchAgent =  async(state)=>{
+export const searchAgent = async (state) => {
   try {
-      const results =   await searchTool.invoke({
-        query:state.prompt
+    await checkAgentLimit(state.userId, "search");
+
+    const results = await searchTool.invoke({
+      query: state.prompt,
     });
 
-    console.log("results", results)
     return {
-        ...state,
-        searchResults:results,
-        images:results.images
-    }
- 
-    
+      ...state,
+      searchResults: results,
+      images: results.images,
+    };
   } catch (error) {
+        if (error.status === 429) {
+      return {
+        ...state,
+        aiResponse:
+          error?.data?.message ||
+          "Rate limit exceeded. Please try again later.",
+      };
+    }
     console.log("error in search agent", error);
     return {
-        ...state,
-        searchResults:[],
-        images:[]
-    }
-    
-    
-  }   
-}
+      ...state,
+      searchResults: [],
+      images: [],
+    };
+  }
+};

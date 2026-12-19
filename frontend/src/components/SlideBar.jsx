@@ -187,7 +187,7 @@ function SlideBar() {
         </div>
 
         <div>
-          <p className="text-sm font-semibold">Aether</p>
+          <p className="text-[12px] text-slate-600">Multi-Agent AI System</p>
 
           <p className="text-[10px] text-slate-600">AI WORKSPACE</p>
         </div>
